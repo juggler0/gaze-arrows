@@ -94,7 +94,7 @@ h2{font-size:21px;line-height:1.15;font-weight:800}
 <div id="cmp"><canvas id="excv"></canvas><video id="exvid" muted loop playsinline preload="none" src="example.mp4"></video>
 <span style="left:10px">Original</span><span style="right:10px">With gaze lines</span>
 <input id="wipe" type="range" min="0" max="100" step="0.5" value="50" aria-label="Compare the original with the version with gaze lines"><div id="knob"></div></div>
-<div id="exbar"><button id="explay">Play</button><p>Made with this page, not touched up. Original video: <a href="https://www.pexels.com/video/7426759/">Pexels, no. 7426759</a>.</p></div>
+<div id="exbar"><button id="explay">Play</button><p>Made with this page, not touched up. Original video by <a href="https://www.pexels.com/video/a-businessman-having-a-meeting-in-the-restaurant-7426759/">Pavel Danilyuk on Pexels</a>.</p></div>
 </div></section>
 <script>{                                   // example: one file holds both versions on top of each other, so they always match
 const $=i=>document.getElementById(i), v=$('exvid'), c=$('excv'), g=c.getContext('2d'), w=$('wipe'), box=$('cmp'), calm=matchMedia('(prefers-reduced-motion:reduce)').matches; let seen=false, stopped=calm, img=new Image();

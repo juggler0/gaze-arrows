@@ -24,7 +24,7 @@ Opening `index.html` by double-clicking does not work, because browsers block mo
 | `target.json` | Gaze-LLE-DINOv3 (Femto), finds what someone looks at |
 | `cpu.wasm`, `gpu.wasm.1`, `gpu.wasm.2`, `ort-*.js`, `*-loader.js` | ONNX Runtime Web. `gpu.wasm` is split in two to stay under GitHub's 25 MB limit for uploads in the browser |
 | `mp4-writer.js` | Writes the saved video |
-| `example.mp4`, `example.jpg` | The before and after example at the bottom of the page. One video holds both versions, stacked, so they stay in sync. Original: Pexels video 7426759 |
+| `example.mp4`, `example.jpg` | The before and after example at the bottom of the page. One video holds both versions, stacked, so they stay in sync. Original video by [Pavel Danilyuk on Pexels](https://www.pexels.com/video/a-businessman-having-a-meeting-in-the-restaurant-7426759/) |
 
 The direction of the eyes leads, and the scene model decides where the line stops. Only when the eyes cannot be read (for example under a cap) and the scene model is very sure does the scene take over. The button **Help with hidden eyes** switches that off.
 
