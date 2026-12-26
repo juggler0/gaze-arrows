@@ -67,13 +67,48 @@ h2{font-size:21px;line-height:1.15;font-weight:800}
 <style>
 #info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;padding:32px clamp(16px,3vw,36px) 44px;max-width:1240px}
 #info p{margin-top:8px}#info a{color:inherit;text-underline-offset:3px}
-@media(max-width:820px){#info{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){#cmp span{font-size:13px;padding:2px 8px;top:6px}}@media(max-width:820px){#info{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section id="info">
 <div><h2>Any angle with a face</h2><p>The camera does not have to be in front. Side views and groups work while at least part of the face shows. From behind, there is nothing to read.</p></div>
 <div><h2>Good for direction, not for reading</h2><p>Expect to be off by roughly 10 degrees or more. Small faces, glare on glasses and poor light make it worse. A line is a guess, not proof of attention.</p></div>
 <div><h2>Built on open models</h2><p>Where a line stops by <a href="https://github.com/PINTO0309/gazelle-dinov3">Gaze-LLE-DINOv3</a> (MIT), eye direction by <a href="https://github.com/yakhyo/gaze-estimation">MobileGaze</a> (MIT), faces by <a href="https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet">YuNet</a> (MIT), run with ONNX Runtime Web in your browser. Only use footage of people who are fine with it. Visits are counted without cookies by Cloudflare Web Analytics; your footage is not part of that.</p></div>
 </section>
+<style>
+#ex{background:#04140d;color:#f1f7f3;padding:40px 0 48px}
+#ex>div{max-width:1240px;margin:auto;padding:0 clamp(16px,3vw,36px)}
+#ex h2{font-size:clamp(28px,3.6vw,40px);line-height:1.05}#ex p{margin-top:10px;max-width:62ch}
+#cmp{position:relative;margin-top:22px;aspect-ratio:1440/608;overflow:hidden;border-radius:6px;background:#000 url(example.jpg) top/100% 200% no-repeat;touch-action:pan-y}
+#cmp canvas{position:absolute;inset:0;width:100%;height:100%}
+#cmp video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+#wipe{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#knob{position:absolute;top:0;bottom:0;left:50%;width:3px;margin-left:-1.5px;background:#fff;pointer-events:none}
+#knob::after{content:"";position:absolute;top:50%;left:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:#00a86b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath d='M17 14l-8 8 8 8M27 14l8 8-8 8' fill='none' stroke='%2304140d' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+#wipe:focus-visible~#knob{outline:3px solid #ff5c8a;outline-offset:3px}
+#cmp span{position:absolute;top:10px;background:#04140dd9;color:#fff;padding:4px 10px;border-radius:4px;font-size:14px;font-weight:600;pointer-events:none}
+#exbar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-top:14px}#exbar button{background:#f1f7f3;color:#04140d}#exbar p{margin:0;font-size:15px;color:#a9b9b0}#ex a{color:inherit}
+</style>
+<section id="ex"><div>
+<h2>See it on a real clip</h2>
+<p>Drag across the picture to compare. Watch his red line: he reads the paper, then looks up at her face. Her green line points down at the laptop she is opening.</p>
+<div id="cmp"><canvas id="excv"></canvas><video id="exvid" muted loop playsinline preload="none" src="example.mp4"></video>
+<span style="left:10px">Original</span><span style="right:10px">With gaze lines</span>
+<input id="wipe" type="range" min="0" max="100" step="0.5" value="50" aria-label="Compare the original with the version with gaze lines"><div id="knob"></div></div>
+<div id="exbar"><button id="explay">Play</button><p>Made with this page, not touched up. Stock footage.</p></div>
+</div></section>
+<script>{                                   // example: one file holds both versions on top of each other, so they always match
+const $=i=>document.getElementById(i), v=$('exvid'), c=$('excv'), g=c.getContext('2d'), w=$('wipe'), box=$('cmp'), calm=matchMedia('(prefers-reduced-motion:reduce)').matches; let seen=false, stopped=calm, img=new Image();
+const draw=()=>{ const q=Math.min(2,devicePixelRatio||1), W=Math.round(box.clientWidth*q), H=Math.round(box.clientHeight*q), el=v.readyState>=2?v:img.naturalWidth?img:null; if(!W||!el) return;
+  if(c.width!==W||c.height!==H){ c.width=W; c.height=H; }
+  const vw=el.videoWidth||el.naturalWidth, vh=(el.videoHeight||el.naturalHeight)/2, f=w.value/100, x=Math.round(W*f);
+  if(x>0) g.drawImage(el,0,0,vw*f,vh,0,0,x,H); if(x<W) g.drawImage(el,vw*f,vh,vw*(1-f),vh,x,0,W-x,H); };
+const tick=()=>{ if(!v.paused){ draw(); requestAnimationFrame(tick); } };
+const label=()=>$('explay').textContent=v.paused?'Play':'Pause';
+img.onload=draw; img.src='example.jpg'; v.onplay=()=>{ label(); tick(); }; v.onpause=label; v.onseeked=v.onloadeddata=draw;
+w.oninput=()=>{ $('knob').style.left=w.value+'%'; draw(); }; new ResizeObserver(draw).observe(box);
+$('explay').onclick=()=>{ if(v.paused){ stopped=false; v.play().catch(()=>{}); } else { stopped=true; v.pause(); } };
+new IntersectionObserver(([e])=>{ seen=e.isIntersecting; if(seen&&!stopped) v.play().catch(()=>{}); else if(!seen) v.pause(); },{threshold:.35}).observe(box);   // plays only while in view, so it never slows down the tool
+}</script>
 <script>{
 const $ = i => document.getElementById(i), COL = ['#ff2d55','#00d97e','#2f9bff','#ffb800','#c45cff','#ff6a1f','#00d5e0','#ff5cc8','#b6f500','#8a7bff','#ffffff','#c98a5a'];
 const vid=$('vid'), ahead=$('ahead'), pic=$('pic'), ink=$('ink'), stage=$('stage'), note=$('note'), view=ink.getContext('2d');
