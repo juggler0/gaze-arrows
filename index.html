@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gaze arrows</title>
+<meta name="claude:search" content="A gaze tracker that draws a thin laser line from between the eyes showing which way each person in a webcam feed, video file or photo is looking. Open a file or start the camera; lines, a gaze angle and who-looks-at-whom appear live. White, emerald and pink page with a large black video stage. Also called gaze estimation or eye tracking demo.">
+<style>@font-face{font-family:"Schibsted Grotesk";src:url(font.woff2) format("woff2");font-weight:400 900;font-display:swap}</style>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0a0f0c,#f1f7f3);--soft:light-dark(#4b5751,#a9b9b0);--pink:light-dark(#ffd6e0,#4a1f2d);--green:#00a86b;--line:light-dark(#0a0f0c22,#ffffff2b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}[hidden]{display:none!important}
+button,.btn{font:600 16px/1.2 inherit;font-family:inherit;min-height:44px;padding:10px 18px;border:0;border-radius:6px;background:var(--ink);color:var(--bg);cursor:pointer;display:inline-flex;align-items:center}
+.go{background:#00a86b;color:#04140d}
+:focus-visible,.btn:focus-within{outline:3px solid #ff5c8a;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between;padding:18px clamp(16px,3vw,36px)}
+h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+</style>
+<header><h1>Gaze arrows</h1><div class="acts">
+<label class="btn go">Open video or photo<input id="file" type="file" accept="video/*,image/*"></label>
+<label class="btn">Browse files<input id="any" type="file"></label>
+<button id="cam">Use webcam</button>
+<button id="tab" hidden>Share a tab</button></div></header>
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;background:var(--pink)}
+#stage{position:relative;background:#04140d;height:min(68vh,720px);min-height:320px;display:grid;place-items:center;overflow:hidden}
+#stage.over{box-shadow:inset 0 0 0 6px #00a86b}
+#stage video,#stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#stage #ahead{opacity:0;pointer-events:none}
+#stage.mirror video{transform:scaleX(-1)}
+#ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#intro{width:min(80%,600px);color:#fff;text-align:center}#intro svg{width:100%;display:block;overflow:visible}
+#intro p{margin-top:14px;font-size:17px}
+#note{position:absolute;left:12px;right:12px;bottom:12px;margin:auto;width:fit-content;background:#fff;color:#0a0f0c;padding:8px 14px;border-radius:6px;font-weight:600;font-size:15px}
+aside{padding:22px clamp(16px,2vw,26px);display:flex;flex-direction:column;gap:14px}
+h2{font-size:21px;line-height:1.15;font-weight:800}
+#who{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+#who li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:2px 12px;align-items:center}
+#who svg{grid-row:span 2;width:56px;height:56px}#who b{font-size:17px;line-height:1.2}#who span{font-size:14px;color:var(--ink);opacity:.8}
+#ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px clamp(16px,3vw,36px);border-bottom:1px solid var(--line)}
+#ctl button{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink);padding:8px 14px}
+#ctl button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#bar{flex:1 1 180px;position:relative}#seek{display:block;width:100%;margin:0;height:44px;accent-color:var(--green)}
+#done{position:absolute;left:8px;right:8px;bottom:6px;height:4px;border-radius:2px;background:var(--line);pointer-events:none}
+#shift{display:inline-flex;align-items:center;gap:8px;font-size:14px}
+#stat{font-size:14px;color:var(--soft);margin-left:auto}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}#stage{height:56vh}}
+</style>
+<main><div id="stage">
+<div id="intro"><svg viewBox="0 0 600 250" role="img" aria-label="Two eyes with laser lines showing where they look">
+<defs><clipPath id="l"><path d="M40 130Q140 20 260 130Q150 215 40 130Z"/></clipPath><clipPath id="r"><path d="M340 130Q460 20 560 130Q450 215 340 130Z"/></clipPath></defs>
+<path d="M36 74Q140 0 262 72M338 72Q460 0 564 74" fill="none" stroke="#ffd6e0" stroke-width="15" stroke-linecap="round"/>
+<path d="M40 130Q140 20 260 130Q150 215 40 130ZM340 130Q460 20 560 130Q450 215 340 130Z" fill="#fff"/>
+<g clip-path="url(#l)"><g class="iris" transform="translate(172 122)"><circle r="46" fill="#00a86b"/><circle r="23" fill="#04140d"/><circle cx="-14" cy="-16" r="9" fill="#fff"/></g></g>
+<g clip-path="url(#r)"><g class="iris" transform="translate(472 122)"><circle r="46" fill="#00a86b"/><circle r="23" fill="#04140d"/><circle cx="-14" cy="-16" r="9" fill="#fff"/></g></g>
+<g id="arr" stroke="#ff5c8a" stroke-width="5" stroke-linecap="round" fill="none"><path/></g></svg>
+<p>Open a clip with visible faces. Downloaded it? Use Browse files. It stays on your device.</p></div>
+<video id="ahead" playsinline muted preload="auto" aria-hidden="true"></video><video id="vid" playsinline muted loop hidden></video><img id="pic" alt="Your photo" hidden><canvas id="ink"></canvas>
+<p id="note" role="status">Loading the models</p></div>
+<aside><h2 id="head">Who is looking where</h2><ul id="who"></ul><p id="hint">Each person keeps one colour and gets one thin line that starts between the eyes and follows their direction. It stops when they look at something in view, and fades out when they look into the distance. Looking at the camera gives no line.</p></aside></main>
+<div id="ctl"><button id="play" hidden>Pause</button><div id="bar" hidden><input id="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Position in the video"><i id="done"></i></div>
+<span id="speeds" hidden></span><span id="shift" hidden><button id="later" aria-label="Lines later">−</button><span id="ms"></span><button id="sooner" aria-label="Lines earlier">+</button></span><button id="help" aria-pressed="true" title="When a cap or a downward look hides the eyes, use the scene to find what someone looks at" hidden>Help with hidden eyes</button><button id="save" hidden>Save video</button><button id="stop" hidden>Stop camera</button><span id="stat"></span></div>
+<style>
+#info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;padding:32px clamp(16px,3vw,36px) 44px;max-width:1240px}
+#info p{margin-top:8px}#info a{color:inherit;text-underline-offset:3px}
+@media(max-width:820px){#info{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="info">
+<div><h2>Any angle with a face</h2><p>The camera does not have to be in front. Side views and groups work while at least part of the face shows. From behind, there is nothing to read.</p></div>
+<div><h2>Good for direction, not for reading</h2><p>Expect to be off by roughly 10 degrees or more. Small faces, glare on glasses and poor light make it worse. A line is a guess, not proof of attention.</p></div>
+<div><h2>Built on open models</h2><p>Where a line stops by <a href="https://github.com/PINTO0309/gazelle-dinov3">Gaze-LLE-DINOv3</a> (MIT), eye direction by <a href="https://github.com/yakhyo/gaze-estimation">MobileGaze</a> (MIT), faces by <a href="https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet">YuNet</a> (MIT), run with ONNX Runtime Web in your browser. Only use footage of people who are fine with it. Visits are counted without cookies by Cloudflare Web Analytics; your footage is not part of that.</p></div>
+</section>
+<script>{
+const $ = i => document.getElementById(i), COL = ['#ff2d55','#00d97e','#2f9bff','#ffb800','#c45cff','#ff6a1f','#00d5e0','#ff5cc8','#b6f500','#8a7bff','#ffffff','#c98a5a'];
+const vid=$('vid'), ahead=$('ahead'), pic=$('pic'), ink=$('ink'), stage=$('stage'), note=$('note'), view=ink.getContext('2d');
+let cx=view;                               // where lines are drawn: the screen, or a picture being saved
+let worker, ok=false, pending=new Map(), ask=0, samples=[], persons=[], camOn={}, playing=false, holding=false, jump=false, job=null, using=false, made=null, gaps=[], nextId=0, shown=0, src=null, gen=0, people=[], stream=null, url=null, ms=0, lastList=0;
+const say = t => { note.hidden = !t; note.textContent = t||''; };
+
+function boot(mode){
+  ok=false; slow = mode==='cpu'; worker = new Worker('worker.js?m='+mode);
+  const dead = m => { if(!worker) return; worker.terminate(); worker=null; ok=false; for(const r of pending.values()) r(null); pending.clear();
+    if(mode==='gpu') boot('cpu'); else say('The models could not start in this browser: '+m); };
+  worker.onerror = e => { e.preventDefault(); dead(e.message||'worker blocked'); };
+  worker.onmessage = ({data:d}) => {
+    if(d.type==='progress') say(`Loading the models: ${(d.got/1e6).toFixed(0)} of ${(d.total/1e6).toFixed(0)} MB`+(d.got>=d.total?', starting':''));
+    else if(d.type==='ready'){ ok=true; say(''); $('stat').textContent = mode==='gpu'?'Ready, using the graphics chip':'Ready, using the processor'; }
+    else if(d.type==='fail') dead(d.message);
+    else if(d.type==='result'){ const r=pending.get(d.id); pending.delete(d.id); ms = ms? ms*.8+d.ms*.2 : d.ms;
+      $('stat').textContent = `${Math.round(ms)} ms per frame, ${mode==='gpu'?'graphics chip':'processor'}`; if(r) r(d.faces); }
+  };
+}
+(async()=>{ let a=null; try{ a = navigator.gpu && await navigator.gpu.requestAdapter(); }catch{} boot(a?'gpu':'cpu'); })();
+
+// samples: one entry per analysed moment, {t, faces}, sorted by time. persons: everyone met so far, so a colour belongs to a person.
+const POS=['x','y','w','h','ex','ey','x1','y1','x2','y2'], ANG=['yaw','pitch'];
+const smooth = (a,b,x) => { x=Math.max(0,Math.min(1,(x-a)/(b-a))); return x*x*(3-2*x); };
+const turn = (a,b) => { const d=(b-a)%(2*Math.PI); return d>Math.PI?d-2*Math.PI:d<-Math.PI?d+2*Math.PI:d; };
+const after = t => { let a=0,b=samples.length; while(a<b){ const m=(a+b)>>1; samples[m].t<=t ? a=m+1 : b=m; } return a; };   // first sample later than t
+const differ = (a,b) => { let s=0; for(let i=0;i<a.length;i++) s+=Math.abs(a[i]-b[i]); return s/2; };
+function near(id,t,reach){                 // closest sighting of a person in time
+  const i=after(t); let best=null;
+  for(let j=i-1;j>=0&&t-samples[j].t<=reach;j--){ const f=samples[j].faces.find(f=>f.id===id); if(f){ best={f,dt:t-samples[j].t}; break; } }
+  for(let j=i;j<samples.length&&samples[j].t-t<=reach;j++){ const f=samples[j].faces.find(f=>f.id===id); if(f){ if(!best||samples[j].t-t<best.dt) best={f,dt:samples[j].t-t}; break; } }
+  return best;
+}
+function add(t,faces){
+  const pairs=[];
+  for(const q of persons){ const r=near(q.id,t,1.2);
+    for(const f of faces){ const app=differ(q.look,f.look);
+      if(r){ const pos=Math.hypot(r.f.ex-f.ex,r.f.ey-f.ey)/Math.max(r.f.w,f.w)/(1+r.dt*2), size=Math.abs(Math.log(r.f.w/f.w));
+        if(pos<1&&pos+app+size<1.5) pairs.push([pos+app+size*.5,q,f]); }
+      if(app<.28&&f.score>.7) pairs.push([2+app,q,f]);              // lost or after a cut: recognise by hair and clothes
+    } }
+  pairs.sort((a,b)=>a[0]-b[0]); const used=new Set();
+  for(const [,q,f] of pairs) if(f.id===undefined&&!used.has(q)){ f.id=q.id; used.add(q); q.look=q.look.map((v,i)=>v*.9+f.look[i]*.1); }
+  faces = faces.filter(f=>f.id!==undefined||f.score>.7);      // a weak detection may continue a person, never start one
+  for(const f of faces) if(f.id===undefined){ f.id=nextId++; persons.push({id:f.id,look:f.look}); }
+  for(const f of faces) delete f.look;
+  samples.splice(after(t),0,{t,faces}); unite(t,faces);
+}
+function unite(t,faces){                   // two names for one face: same place just before or after, and never both in one picture
+  for(const f of faces) for(let j=after(t-.7);j<samples.length&&samples[j].t<t+.7;j++){ const s=samples[j]; if(s.faces===faces) continue;
+    for(const g of s.faces){
+      if(g.id===f.id||Math.hypot(g.ex-f.ex,g.ey-f.ey)>.5*Math.max(f.w,g.w)||Math.abs(Math.log(g.w/f.w))>.35) continue;
+      const a=Math.min(f.id,g.id), b=Math.max(f.id,g.id); if(samples.some(s=>s.faces.some(p=>p.id===a)&&s.faces.some(p=>p.id===b))) continue;
+      for(const s of samples) for(const p of s.faces) if(p.id===b) p.id=a;
+      persons=persons.filter(q=>q.id!==b); } }
+}
+function spot(id,j){                       // where a person's line stops around sample j, steadied over neighbours that agree
+  const t=samples[j].t; let f=null, near=.7, s=0,x=0,y=0,o=0,so=0;
+  const seen=[]; for(let i=after(t-.7);i<samples.length&&samples[i].t<t+.7;i++){ const g=samples[i].faces.find(f=>f.id===id); if(g&&g.io!==undefined){ const d=Math.abs(samples[i].t-t); seen.push([g,d]); if(d<near){near=d;f=g;} } }
+  if(!f) return {tx:0,ty:0,io:0};
+  for(const [g,d] of seen){ const w=Math.exp(-((d/.25)**2))+1e-6; so+=w; o+=w*g.io; if(Math.hypot(g.tx-f.tx,g.ty-f.ty)<f.w*1.2){ s+=w; x+=w*g.tx; y+=w*g.ty; } }
+  return {tx:x/s,ty:y/s,io:o/so};
+}
+// Eyes hidden (cap, looking down) and the scene model very sure: only then may the scene take over. Clear eyes are never overruled.
+let help=true;
+const hidden = f => help&&f.scene!==undefined ? smooth(.28,.15,f.sure)*smooth(.65,.85,f.scene) : 0;
+function guide(id,j){
+  const t=samples[j].t, seen=[]; let sw=0, lead=0, best=null;
+  for(let i=after(t-.7);i<samples.length&&samples[i].t<t+.7;i++){ const g=samples[i].faces.find(f=>f.id===id);
+    if(g&&g.scene!==undefined){ const w=Math.exp(-(((samples[i].t-t)/.3)**2)), h=hidden(g); sw+=w; lead+=w*h; if(h>.05) seen.push([g,w*h]); } }
+  for(const [f] of seen){ let n=0,x=0,y=0; for(const [g,w] of seen) if(Math.hypot(g.gx-f.gx,g.gy-f.gy)<f.w*1.1){ n+=w; x+=w*g.gx; y+=w*g.gy; } if(!best||n>best.n) best={n,gx:x/n,gy:y/n}; }
+  return best ? {gx:best.gx,gy:best.gy,lead:lead/sw} : null;
+}
+const camera = p => { const off=dir(p).off; return camOn[p.id] = off < (camOn[p.id]?17:12); };   // two limits, so it does not flicker
+function at(t){                            // everyone at video time t: eyes between the two nearest readings, angle averaged over both sides
+  const out=[], i=after(t);
+  for(const q of persons){
+    let a=null,b=null,ta,tb,ja,jb;
+    for(let j=i-1;j>=0&&t-samples[j].t<.7;j--){ const f=samples[j].faces.find(f=>f.id===q.id); if(f){a=f;ta=samples[j].t;ja=j;break;} }
+    for(let j=i;j<samples.length&&samples[j].t-t<.7;j++){ const f=samples[j].faces.find(f=>f.id===q.id); if(f){b=f;tb=samples[j].t;jb=j;break;} }
+    if(!a&&!b) continue;
+    if(!b&&t-ta>.15 || !a&&tb-t>.05) continue;
+    let k = !a?1 : !b?0 : (t-ta)/(tb-ta);
+    if(a&&b&&Math.hypot(a.ex-b.ex,a.ey-b.ey)>1.3*Math.max(a.w,b.w)) k=Math.round(k);      // a cut, not a movement
+    a=a||b; b=b||a; const p={id:q.id}; for(const n of POS) p[n]=a[n]+(b[n]-a[n])*k;
+    const A=spot(q.id,ja??jb), B=spot(q.id,jb??ja); for(const n of ['tx','ty','io']) p[n]=A[n]+(B[n]-A[n])*k;
+    const G=guide(q.id,ja??jb), H=guide(q.id,jb??ja), u=G||H, v=H||G; if(u){ p.gx=u.gx+(v.gx-u.gx)*k; p.gy=u.gy+(v.gy-u.gy)*k; p.lead=smooth(.35,.65,(G?G.lead:0)*(1-k)+(H?H.lead:0)*k); }
+    let sw=0,sy=0,sp=0; const base={yaw:a.yaw+turn(a.yaw,b.yaw)*k, pitch:a.pitch+(b.pitch-a.pitch)*k};
+    for(let j=after(t-.25);j<samples.length&&samples[j].t<t+.25;j++){ const f=samples[j].faces.find(f=>f.id===q.id); if(!f) continue;
+      if(Math.hypot(f.ex-p.ex,f.ey-p.ey)>1.3*p.w) continue;
+      const w=Math.exp(-((samples[j].t-t)**2)/.02); sw+=w; sy+=w*turn(base.yaw,f.yaw); sp+=w*(f.pitch-base.pitch); }
+    p.yaw=base.yaw+sy/(sw+.5); p.pitch=base.pitch+sp/(sw+.5); p.cam=camera(p); p.dt=Math.min(ta===undefined?9:t-ta,tb===undefined?9:tb-t); out.push(p);
+  }
+  return out.filter(p=>!out.some(q=>q!==p&&Math.hypot(q.ex-p.ex,q.ey-p.ey)<.3*Math.max(p.w,q.w)&&(q.dt<p.dt||q.dt===p.dt&&q.id<p.id)));   // never two lines from one face
+}
+let last=performance.now();
+function ease(){                           // live camera only: glide to the newest reading
+  const now=performance.now(), dt=Math.min(.1,(now-last)/1000), s=samples[samples.length-1]; last=now; if(!s) return;
+  if(now/1000-s.t>1.5){ people=[]; return; }
+  people = s.faces.map(f=>{ const p=people.find(p=>p.id===f.id); if(!p) return {...f,cam:camera(f)};
+    for(const k of ANG) p[k]+=turn(p[k],f[k])*(1-Math.exp(-dt/.12)); for(const k of POS) p[k]+=(f[k]-p[k])*(1-Math.exp(-dt/.03)); if(f.io!==undefined) for(const k of ['tx','ty','io']) p[k]+=(f[k]-p[k])*(1-Math.exp(-dt/.15)); p.cam=camera(p); return p; });
+}
+const flip = () => stage.classList.contains('mirror');
+function dir(p){                          // unit vector on screen; short means towards or away from the camera
+  const x=-Math.sin(p.yaw)*Math.cos(p.pitch), y=-Math.sin(p.pitch), z=Math.cos(p.yaw)*Math.cos(p.pitch);
+  return {x:flip()?-x:x, y, z, off:Math.acos(Math.max(-1,Math.min(1,z)))*180/Math.PI};
+}
+function words(d,p){
+  if(p.cam&&!(p.lead>=.5)) return 'At the camera';
+  const h = Math.abs(d.x)>.17 ? (d.x<0?'left':'right') : '', v = Math.abs(d.y)>.2 ? (d.y<0?'up':'down') : '';
+  return ((v&&h ? v+' and '+h : v||h||'ahead')).replace(/^./,c=>c.toUpperCase()) + (d.z<-.2?', away from camera':'');
+}
+const stops = p => smooth(.35,.6,p.io)*smooth(8,16,dir(p).off);      // 1: the line stops at something, 0: it goes on into the distance
+const target = p => { const s=p.lead>=.5, x=s?p.gx:p.tx, y=s?p.gy:p.ty; return !s&&stops(p)<.5 ? null : people.find(q=>q!==p&&x>q.x-q.w*.3&&x<q.x+q.w*1.3&&y>q.y-q.h*.4&&y<q.y+q.h*1.3)||null; };   // whose face the line ends on
+const col = p => COL[p.id%COL.length];
+function list(){
+  const vis=[...people].sort((a,b)=>flip()?b.ex-a.ex:a.ex-b.ex), ul=$('who');
+  $('head').textContent = vis.length ? (vis.length===1?'1 face':vis.length+' faces')+', left to right' : src ? 'No face found yet' : 'Who is looking where';
+  $('hint').hidden = vis.length>0;
+  ul.innerHTML = vis.map(p=>{ const d=dir(p), t=target(p), s=p.lead>=.5; if(s){ const x=(p.gx-p.ex)*(flip()?-1:1), y=p.gy-p.ey, L=Math.hypot(x,y)||1; d.x=x/L*.9; d.y=y/L*.9; d.off=45; }
+    return `<li><svg viewBox="-28 -28 56 56"><circle r="26" fill="#04140d"/><path d="M0 0L${(d.x*22).toFixed(1)} ${(d.y*22).toFixed(1)}" stroke="${col(p)}" stroke-width="5" stroke-linecap="round"/><circle r="5" fill="${col(p)}"/></svg><b>${t?'At person '+(vis.indexOf(t)+1):words(d,p)}</b><span>${s?'Eyes hidden, judged from the scene':d.off<13?'No line':stops(p)>=.5?'Stops at something in view':'Into the distance'}</span></li>`; }).join('');
+}
+function laser(x0,y0,x1,y1,c,w,al,tail){  // soft glow, thin solid colour; al: strength, tail: what is left of it at the far end
+  for(const [rgb,l,o] of [['#04140d',w+1.4,.35],[c,w*3.4,.22],[c,w,1]]){
+    const g=cx.createLinearGradient(x0,y0,x1,y1), hex=v=>rgb+Math.round(v*al*255).toString(16).padStart(2,'0');
+    g.addColorStop(0,hex(o)); g.addColorStop(.6,hex(o*(.4+.6*tail))); g.addColorStop(1,hex(o*tail));
+    cx.strokeStyle=g; cx.lineWidth=l; cx.beginPath(); cx.moveTo(x0,y0); cx.lineTo(x1,y1); cx.stroke(); }
+}
+function draw(){
+  const r=stage.getBoundingClientRect(), q=devicePixelRatio||1, W=Math.round(r.width*q), H=Math.round(r.height*q);
+  if(ink.width!==W||ink.height!==H){ ink.width=W; ink.height=H; }
+  cx.setTransform(q,0,0,q,0,0); cx.clearRect(0,0,r.width,r.height); if(!src) return;
+  const vw=src==='pic'?pic.naturalWidth:vid.videoWidth, vh=src==='pic'?pic.naturalHeight:vid.videoHeight; if(!vw) return;
+  const k=Math.min(r.width/vw,r.height/vh);
+  paint(src==='file'&&vid.readyState>=2?vid:null,vw,vh,k,(r.width-vw*k)/2,(r.height-vh*k)/2);
+}
+function paint(el,vw,vh,k,ox,oy){
+  const X=x=>ox+(flip()?vw-x:x)*k, Y=y=>oy+y*k;
+  if(el) cx.drawImage(el,ox,oy,vw*k,vh*k);      // picture and lines in one layer, so they cannot drift apart
+  cx.lineCap=cx.lineJoin='round';
+  for(const p of people){
+    const d=dir(p), s=p.w*k, x=X(p.ex), y=Y(p.ey), w=Math.max(1.4,Math.min(2.4,s*.02));
+    const vx=X(p.tx)-x, vy=Y(p.ty)-y, stop=stops(p);
+    let a=Math.atan2(d.y,d.x); const diff=turn(a,Math.atan2(vy,vx)); a+=diff*stop*(1-smooth(.2,.5,Math.abs(diff)));   // the eyes lead; a spot close to the line may nudge it
+    const u=Math.cos(a), v=Math.sin(a);
+    const edge=Math.min(u>0?(ox+vw*k-x)/u:u<0?(ox-x)/u:1/0, v>0?(oy+vh*k-y)/v:v<0?(oy-y)/v:1/0);
+    const far=edge*smooth(6,22,d.off), hit=Math.min(edge,Math.hypot(vx,vy));        // towards the camera the line shrinks away
+    const L=p.lead||0, E=1-L;                // L: the scene took over because the eyes are hidden
+    if(L>.02) laser(x,y,X(p.gx),Y(p.gy),col(p),w,L,.85);
+    if(stop*E>.02) laser(x,y,x+u*hit,y+v*hit,col(p),w,stop*E,.85);
+    if((1-stop)*E>.02&&far>w) laser(x,y,x+u*far,y+v*far,col(p),w,(1-stop)*E,.08);
+  }
+}
+const nap = n => new Promise(r=>setTimeout(r,n));
+async function read(el,scene=true){                   // faces in the current picture of el, in its own pixels
+  const w=el.videoWidth||el.naturalWidth, h=el.videoHeight||el.naturalHeight, k=Math.min(1,1600/Math.max(w,h));
+  const bmp=await createImageBitmap(el, k<1?{resizeWidth:Math.round(w*k),resizeHeight:Math.round(h*k),resizeQuality:'medium'}:{});
+  if(!ok||!worker){ bmp.close(); return null; }
+  const faces = await new Promise(r=>{ pending.set(++ask,r); worker.postMessage({id:ask,bmp,scene},[bmp]); });
+  if(faces) for(const f of faces) { for(const n of POS) f[n]/=k; if(f.io!==undefined){ f.tx/=k; f.ty/=k; f.gx/=k; f.gy/=k; } }
+  return faces;
+}
+const seekTo = t => new Promise(r=>{ if(Math.abs(ahead.currentTime-t)<.001&&ahead.readyState>=2) return r();
+  const done=()=>{ clearTimeout(x); ahead.removeEventListener('seeked',done); r(); }, x=setTimeout(done,3000); ahead.addEventListener('seeked',done); ahead.currentTime=t; });
+// After a jump some browsers still hand over the previous picture. Wait until the asked frame is really there.
+let seenAt=-1, misses=0;
+const sure = async t => {
+  if(!ahead.requestVideoFrameCallback||misses>3){ await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); return; }
+  const t0=performance.now(); while(!(seenAt>t-.11&&seenAt<t+.03)){ if(performance.now()-t0>250){ misses++; return; } await nap(4); } misses=0;
+};
+if(ahead.requestVideoFrameCallback){ const f=(_,m)=>{ seenAt=m.mediaTime; ahead.requestVideoFrameCallback(f); }; ahead.requestVideoFrameCallback(f); }
+let slow=false, cost=.3;                               // seconds of work per analysed moment
+const GAP=.45, end = () => vid.duration-.06;
+function frontier(t){                      // how far the video is analysed without a gap, counted from t
+  let i=after(t+.02)-1; if(i<0||t-samples[i].t>GAP) return null;
+  while(i+1<samples.length&&samples[i+1].t-samples[i].t<=GAP) i++;
+  return samples[i].t;
+}
+const gapNow = () => Math.min(.25,Math.max(.04,cost*vid.playbackRate*1.15));    // spacing that lets the analysis outrun playback
+function nextTime(){                       // what to analyse next, whatever the viewer is doing: replaying, paused or saving
+  const go=f=>Math.min(end(), f+gapNow()), now=Math.min(vid.currentTime,end()), f=frontier(now);
+  if(f===null) return Math.max(0,now);               // the viewer is in a new part: start here
+  if(f<end()-.01) return go(f);                      // go on where the part around the viewer stops
+  const h=frontier(0); if(h===null) return 0;        // then the parts that were skipped, from the start
+  if(h<end()-.01) return go(h);
+  let g=0,m=null; for(let i=1;i<samples.length;i++){ const d=samples[i].t-samples[i-1].t; if(d>g){g=d;m=(samples[i].t+samples[i-1].t)/2;} }
+  return g>.085 ? m : null;                // everything seen once: fill in the widest gaps
+}
+async function analyse(my){                // one loop per opened source, always working ahead of what is on screen
+  while(my===gen){
+    try{
+      if(!ok){ await nap(60); continue; }
+      if(src==='pic'){ if(!pic.naturalWidth){ await nap(40); continue; } const f=await read(pic); if(my!==gen) return; if(!f) continue;
+        saveButton(); add(0,f); people=samples[0].faces.map(p=>({...p,cam:camera(p)})); list(); return; }
+      if(src==='cam'){ if(vid.readyState<2){ await nap(40); continue; } const t=performance.now()/1000, f=await read(vid); if(my!==gen) return;
+        if(f){ add(t,f); while(samples.length&&samples[0].t<t-5) samples.shift(); } await nap(0); continue; }
+      if(!(vid.duration>0)||ahead.readyState<1){ await nap(40); continue; }
+      using=false; if(job&&job.render){ await nap(60); continue; }
+      const t=nextTime(); if(t===null){ await nap(150); continue; }
+      using=true; const t0=performance.now(); seenAt=-1; await seekTo(t); await sure(t); if(my!==gen) return;
+      if(ahead.readyState<2){ await nap(40); continue; }
+      const i=after(t), quick = slow&&i===samples.length&&i>0&&samples[i-1].faces.some(f=>f.io!==undefined);   // without a graphics chip, judge the scene every other time
+      const f=await read(ahead,!quick); if(my!==gen) return; if(!f) continue;
+      add(t,f); cost=cost*.7+(performance.now()-t0)/1000*.3;
+    }catch{ using=false; await nap(100); }
+  }
+}
+function pace(){
+  const now=vid.currentTime, f=frontier(now), lead = f===null ? -1 : f>=end()-.02 ? 9 : f-now-Math.max(0,early);
+  // a slow device needs a longer head start; at most 2 seconds of video, so the wait stays short
+  const need=Math.min(2,Math.max(.5,(end()-now)*(1-gapNow()/cost/vid.playbackRate)*1.1));
+  if(jump&&!vid.seeking){ jump=false; if(lead>.06) holding=false, say(''); }      // back in a part that is done: replay at once
+  if(holding ? lead>=need : lead>.06){ if(holding){ holding=false; say(''); } if(playing&&vid.paused) vid.play().catch(()=>{}); }
+  else { if(!holding){ holding=true; } if(!vid.paused) vid.pause(); if(ok&&playing) say(`Buffering ${Math.round(Math.max(0,Math.min(.99,lead/need))*100)}%`); else if(ok) say(''); }
+}
+let early=0, drawn=0;                      // early: the viewer's own correction in seconds
+try{ early=+localStorage.getItem('gaze-early')||0; }catch{}
+const frame = vid.requestVideoFrameCallback ? (_,m)=>{   // called for each picture as it is shown: draw exactly that one with its lines
+  if(src==='file'){ if(m.mediaTime>shown-.02&&gaps.length<60) gaps.push(m.mediaTime+.02-shown); shown=m.mediaTime+.02; people=at(shown+early); draw(); drawn=performance.now(); } vid.requestVideoFrameCallback(frame); } : null;
+if(frame) vid.requestVideoFrameCallback(frame);
+function marks(){                          // green strip under the time bar: the parts that are analysed
+  const D=vid.duration, pc=t=>(t/D*100).toFixed(1)+'%', r=[]; let a=null,b=null;
+  for(const {t} of samples){ if(a!==null&&t-b<=GAP) b=t; else { if(a!==null) r.push([a,b]); a=b=t; } }
+  if(a!==null) r.push([a,b>=end()-.02?D:b]);
+  $('done').style.background = r.length ? `linear-gradient(90deg,${r.map(([a,b])=>`transparent ${pc(a)},#00a86b ${pc(a)} ${pc(b)},transparent ${pc(b)}`).join(',')}),var(--line)` : '';
+}
+function loop(){
+  const own = frame&&src==='file'&&!vid.paused&&performance.now()-drawn<250;      // frame() is drawing
+  if(src==='file'&&vid.duration){ pace(); const c=vid.currentTime; if(!own) people=at(c+(vid.paused?0:early));
+    if(document.activeElement!==$('seek')) $('seek').value=c/vid.duration; }
+  else if(src==='cam') ease();
+  if(src&&src!=='pic'&&performance.now()-lastList>300){ lastList=performance.now(); list(); if(src==='file'&&vid.duration) marks(); }
+  if(!own) draw(); requestAnimationFrame(loop);
+}
+
+// Saving: a photo is drawn once; a video is rebuilt picture by picture, so it is in sync and plays at normal speed. No sound.
+let fileName='video', store=null;
+const onSite = !!(window.claude&&claude.use);
+if(onSite) claude.use('downloads').then(d=>{ store=d; saveButton(); }).catch(()=>{});
+const saveButton = () => { $('save').hidden = !(src==='file'||src==='pic') || (onSite&&!store);
+  $('save').textContent = job?`Cancel (${job.text})`:made?'Save again':src==='pic'?'Save photo':'Save video'; };
+async function deliver(){
+  saveButton();
+  if(!onSite){ const a=document.createElement('a'); a.href=URL.createObjectURL(made.data); a.download=made.name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); return; }
+  try{ await store.save({filename:made.name,data:made.data}); say('Saved'); setTimeout(()=>{ if(note.textContent==='Saved') say(''); },2500); }
+  catch(e){ say(e&&e.code==='host_unavailable'?'This app cannot save files. Open the page in a browser to save.':e&&e.code==='declined'?'Not saved. Tap Save again to retry.':'Saving did not work. Tap Save again to retry.'); setTimeout(()=>say(''),5000); }
+}
+function sheet(vw,vh,max){                 // a canvas in the source's own size, with lines as thick as on screen
+  const f=Math.min(1,max/Math.max(vw,vh)), W=Math.round(vw*f/2)*2, H=Math.round(vh*f/2)*2, c=document.createElement('canvas'); c.width=W; c.height=H;
+  const unit=900/Math.max(vw,vh), g=c.getContext('2d',{alpha:false}); g.setTransform(W/(vw*unit),0,0,H/(vh*unit),0,0);
+  return {c,W,H,draw(el,who){ const keep=people; people=who; cx=g; try{ paint(el,vw,vh,unit,0,0); }finally{ cx=view; people=keep; } }};
+}
+async function savePhoto(){
+  const s=sheet(pic.naturalWidth,pic.naturalHeight,4096); s.draw(pic,people);
+  made={name:fileName+' gaze.jpg',data:await new Promise(r=>s.c.toBlob(r,'image/jpeg',.93))}; await deliver();
+}
+async function saveVideo(){
+  const me=job={render:false,text:'starting',cam:{}}, my=gen, live=()=>job===me&&my===gen, tell=t=>{ if(job===me&&me.text!==t){ me.text=t; saveButton(); } }; saveButton(); let enc=null;   // playback goes on meanwhile; progress shows on the button
+  try{
+    if(!window.VideoEncoder) throw Error('This browser cannot make videos. Try a current Chrome, Edge or Safari.');
+    if(!window.Mp4Muxer) await new Promise((r,j)=>{ const e=document.createElement('script'); e.src='mp4-writer.js'; e.onload=r; e.onerror=()=>j(Error('The video writer did not load.')); document.body.append(e); });
+    for(;;){ if(!live()) return; const f=frontier(0); if(f!==null&&f>=end()-.02) break; tell(`analysing ${Math.round((f||0)/end()*100)}%`); await nap(150); }
+    me.render=true; while(using){ await nap(20); if(!live()) return; }
+    if(gaps.length<9&&ahead.requestVideoFrameCallback){        // not played yet: run a moment to learn the frame rate
+      gaps=[]; let p=-1, on=true; const f=(_,m)=>{ if(p>=0&&m.mediaTime>p) gaps.push(m.mediaTime-p); p=m.mediaTime; if(on) ahead.requestVideoFrameCallback(f); };
+      await seekTo(0); ahead.requestVideoFrameCallback(f); await ahead.play().catch(()=>{}); await nap(900); on=false; ahead.pause(); if(!live()) return; }
+    const g=gaps.filter(v=>v>.01).sort((a,b)=>a-b), fps=Math.max(10,Math.min(30,g.length>8?Math.round(1/g[g.length>>1]):30));
+    const s=sheet(vid.videoWidth,vid.videoHeight,1920), n=Math.max(1,Math.floor(vid.duration*fps)), shift=early; let conf=null, kind='avc';
+    for(const codec of ['avc1.640028','avc1.4d0028','avc1.42e028','vp09.00.40.08']){
+      const c={codec,width:s.W,height:s.H,framerate:fps,bitrate:Math.max(2e6,Math.round(s.W*s.H*fps*.13))};
+      if((await VideoEncoder.isConfigSupported(c).catch(()=>({}))).supported){ conf=c; kind=codec[0]==='a'?'avc':'vp9'; break; } }
+    if(!conf) throw Error('This browser cannot make MP4 videos.');
+    const mux=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:kind,width:s.W,height:s.H,frameRate:fps},fastStart:'in-memory'}); let bad=null;
+    enc=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:e=>bad=e}); enc.configure(conf);
+    for(let i=0;i<n;i++){
+      const t=Math.min((i+.5)/fps,end()); seenAt=-1; await seekTo(t); await sure(t); if(!live()) return; if(bad) throw bad;
+      const mine=camOn; camOn=me.cam; try{ s.draw(ahead,at(t+shift)); }finally{ me.cam=camOn; camOn=mine; } const f=new VideoFrame(s.c,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)}); enc.encode(f,{keyFrame:i%(fps*2)===0}); f.close();
+      while(enc.encodeQueueSize>4) await nap(4);
+      if(i%5===0) tell(`saving ${Math.round(i/n*100)}%`);
+    }
+    await enc.flush(); mux.finalize(); if(!live()) return;
+    made={name:fileName+' gaze.mp4',data:new Blob([mux.target.buffer],{type:'video/mp4'})}; job=null; await deliver();
+  }catch(e){ if(live()){ say(e.message||'The video could not be made.'); setTimeout(()=>say(''),6000); } }
+  finally{ if(enc&&enc.state!=='closed') enc.close(); if(job===me) job=null; if(my===gen) saveButton(); }
+}
+$('save').onclick = () => { if(job){ job=null; saveButton(); } else if(made) deliver(); else if(src==='pic') savePhoto(); else saveVideo(); };
+function reset(){
+  gen++; job=null; made=null; gaps=[]; shown=0; nextId=0; people=[]; samples=[]; persons=[]; camOn={}; playing=holding=false; ms=0; cost=.3; if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+  vid.pause(); vid.srcObject=null; vid.removeAttribute('src'); ahead.pause(); ahead.removeAttribute('src'); ahead.load(); if(url) URL.revokeObjectURL(url); url=null; src=null;
+  stage.classList.remove('mirror'); vid.hidden=pic.hidden=true; $('intro').hidden=false;
+  for(const i of ['play','bar','speeds','shift','help','save','stop']) $(i).hidden=true; if(ok) say(''); list();
+}
+function open(f){
+  if(f) fileName=(f.name||'video').replace(/\.[^.]*$/,'')||'video';
+  if(!f) return; reset(); url=URL.createObjectURL(f); $('intro').hidden=true;
+  if(f.type.startsWith('image/')||/\.(jpe?g|png|webp|gif|heic|avif)$/i.test(f.name)){ src='pic'; pic.hidden=false; pic.onerror=()=>{reset();say('This browser cannot open that photo. Try a JPEG or PNG.');}; pic.src=url; analyse(gen); return; }
+  const my=gen; src='file'; vid.hidden=false; vid.loop=true; vid.src=url; for(const i of ['play','bar','speeds','shift','help']) $(i).hidden=false; speed(.5); playing=holding=true; button(); saveButton();
+  ahead.src=url; ahead.play().then(()=>ahead.pause()).catch(()=>{}).finally(()=>analyse(my));   // a short start makes phones decode it
+}
+vid.onerror = () => { if(src==='file'){ reset(); say('This browser cannot play that video. Try an MP4 (H.264).'); } };
+const button = () => $('play').textContent = playing?'Pause':'Play';
+for(const i of ['file','any']) $(i).onchange = e => { open(e.target.files[0]); e.target.value=''; };   // 'any' has no type filter, so phones show all folders
+$('play').onclick = () => { playing=!playing; button(); if(!playing) vid.pause(); };
+$('seek').oninput = e => { if(vid.duration) { vid.currentTime = e.target.value*vid.duration; jump=true; } };
+$('seek').onchange = e => e.target.blur();
+$('stop').onclick = reset;
+const shift = d => { early=Math.max(-.3,Math.min(.5,Math.round((early+d)*100)/100)); $('ms').textContent=early?`Lines ${Math.abs(early).toFixed(2)} s ${early>0?'earlier':'later'}`:'Lines in sync'; if(d&&made){ made=null; saveButton(); } if(d) try{ localStorage.setItem('gaze-early',early); }catch{} };
+$('help').onclick = () => { help=!help; $('help').setAttribute('aria-pressed',help); if(made){ made=null; saveButton(); } list(); };
+$('later').onclick = () => shift(-.05); $('sooner').onclick = () => shift(.05); shift(0);
+$('speeds').innerHTML = [[.25,'¼×'],[.5,'½×'],[1,'1×']].map(([v,t])=>`<button data-v="${v}" aria-label="Speed ${v}">${t}</button>`).join(' ');
+function speed(v){ vid.playbackRate=v; for(const b of $('speeds').children) b.setAttribute('aria-pressed',+b.dataset.v===v); }
+$('speeds').onclick = e => e.target.dataset.v && speed(+e.target.dataset.v);
+$('tab').hidden = !(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia) || /Android|iPhone|iPad/.test(navigator.userAgent);
+$('tab').onclick = async () => {           // live lines on any video that plays in another tab
+  try{ const s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:false,preferCurrentTab:false,selfBrowserSurface:'exclude'});
+    reset(); stream=s; src='cam'; $('intro').hidden=true; vid.hidden=false; vid.srcObject=s; $('stop').textContent='Stop sharing'; $('stop').hidden=false; s.getVideoTracks()[0].onended=reset; await vid.play(); analyse(gen);
+  }catch(e){ if(e.name!=='NotAllowedError') say('Sharing a tab does not work in this browser.'); } };
+$('cam').onclick = async () => {
+  try{
+    if(!navigator.mediaDevices) throw {name:'NotAllowedError'};
+    const s = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},facingMode:'user'}});
+    reset(); stream=s; src='cam'; $('intro').hidden=true; vid.hidden=false; stage.classList.add('mirror'); $('stop').textContent='Stop camera'; vid.srcObject=s; $('stop').hidden=false; await vid.play(); analyse(gen);
+  }catch(e){ say(e.name==='NotFoundError' ? 'No camera found. Open a video or photo instead.' : 'The camera is not available here. Allow it in your browser settings, or open a video instead.'); }
+};
+for(const t of ['dragover','dragleave','drop']) stage.addEventListener(t,e=>{ e.preventDefault(); stage.classList.toggle('over',t==='dragover'); if(t==='drop') open(e.dataTransfer.files[0]); });
+
+const eyes = (x,y) => { const L=Math.hypot(x,y)||1, m=Math.min(1,L), u=x/L*m, v=y/L*m;
+  document.querySelectorAll('.iris').forEach((g,i)=>g.setAttribute('transform',`translate(${(i?452:150)+u*52} ${122+v*24})`));
+  const at=i=>`M${(i?452:150)+u*52} ${122+v*24}L${300+u*900} ${122+v*420}`;
+  $('arr').firstElementChild.setAttribute('d',at(0)+at(1)); };
+eyes(.9,.2);
+addEventListener('pointermove',e=>{ if(src) return; const r=$('intro').getBoundingClientRect(); eyes((e.clientX-r.left-r.width/2)/300,(e.clientY-r.top-r.height*.4)/250); });
+loop();
+}</script><!-- Visitor counter: Cloudflare Web Analytics --><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "14981b49cb3647ef9d0f851068fcf55c"}'></script>
+</body></html>
