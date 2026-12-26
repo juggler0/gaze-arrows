@@ -58,7 +58,7 @@ h2{font-size:21px;line-height:1.15;font-weight:800}
 <g clip-path="url(#l)"><g class="iris" transform="translate(172 122)"><circle r="46" fill="#00a86b"/><circle r="23" fill="#04140d"/><circle cx="-14" cy="-16" r="9" fill="#fff"/></g></g>
 <g clip-path="url(#r)"><g class="iris" transform="translate(472 122)"><circle r="46" fill="#00a86b"/><circle r="23" fill="#04140d"/><circle cx="-14" cy="-16" r="9" fill="#fff"/></g></g>
 <g id="arr" stroke="#ff5c8a" stroke-width="5" stroke-linecap="round" fill="none"><path/></g></svg>
-<p>Open a clip with visible faces. It stays on your device.</p></div>
+<p>Open a clip with visible faces. It stays on your device.</p><p id="tip" hidden>Tap the menu ☰ in the file screen for Images, Videos and Downloads.</p></div>
 <video id="ahead" playsinline muted preload="auto" aria-hidden="true"></video><video id="vid" playsinline muted loop hidden></video><img id="pic" alt="Your photo" hidden><canvas id="ink"></canvas>
 <p id="note" role="status">Loading the models</p></div>
 <aside><h2 id="head">Who is looking where</h2><ul id="who"></ul><p id="hint">Each person keeps one colour and gets one thin line that starts between the eyes and follows their direction. It stops when they look at something in view, and fades out when they look into the distance. Looking at the camera gives no line.</p></aside></main>
@@ -72,7 +72,7 @@ h2{font-size:21px;line-height:1.15;font-weight:800}
 <section id="info">
 <div><h2>Any angle with a face</h2><p>The camera does not have to be in front. Side views and groups work while at least part of the face shows. From behind, there is nothing to read.</p></div>
 <div><h2>Good for direction, not for reading</h2><p>Expect to be off by roughly 10 degrees or more. Small faces, glare on glasses and poor light make it worse. A line is a guess, not proof of attention.</p></div>
-<div><h2>Built on open models</h2><p>Where a line stops by <a href="https://github.com/PINTO0309/gazelle-dinov3">Gaze-LLE-DINOv3</a> (MIT), eye direction by <a href="https://github.com/yakhyo/gaze-estimation">MobileGaze</a> (MIT), faces by <a href="https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet">YuNet</a> (MIT), run with ONNX Runtime Web in your browser. Only use footage of people who are fine with it. Visits are counted without cookies by Cloudflare Web Analytics; your footage is not part of that.</p></div>
+<div><h2>Built on open models</h2><p>Where a line stops by <a href="https://github.com/PINTO0309/gazelle-dinov3">Gaze-LLE-DINOv3</a> (MIT), eye direction by <a href="https://github.com/yakhyo/gaze-estimation">MobileGaze</a> (MIT), faces by <a href="https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet">YuNet</a> (MIT), run with ONNX Runtime Web in your browser. Only use footage of people who are fine with it. Visits are counted without cookies by Cloudflare Web Analytics; your footage is not part of that.</p><p>Version 3</p></div>
 </section>
 <style>
 #ex{background:#04140d;color:#f1f7f3;padding:40px 0 48px}
@@ -412,10 +412,17 @@ function open(f){
 vid.onerror = () => { if(src==='file'){ reset(); say('This browser cannot play that video. Try an MP4 (H.264).'); } };
 const button = () => $('play').textContent = playing?'Pause':'Play';
 for(const i of ['file','any']) $(i).onchange = e => { open(e.target.files[0]); e.target.value=''; };
-if(/Android/i.test(navigator.userAgent)){  // Android has separate screens for the gallery and for folders; elsewhere one button offers everything
+const android=/Android/i.test(navigator.userAgent);
+const twoButtons = () => {                 // older Android browsers, and pages shown inside another page
   $('pick').textContent='From gallery'; $('file').multiple=true;      // only photo and video types: opens the gallery
   $('folders').hidden=false; $('any').accept='application/octet-stream';      // no photo or video type: goes to the folders, without camera options and without hiding files
-}
+};
+if(android&&window.showOpenFilePicker&&self===top){          // one button: straight to Android's own file screen, which lists images, videos and folders, and never the camera
+  $('tip').hidden=false;
+  $('file').onclick = async e => { if(!$('folders').hidden) return; e.preventDefault();
+    try{ const [h]=await window.showOpenFilePicker({multiple:false}); open(await h.getFile()); }
+    catch(x){ if(x.name!=='AbortError'){ $('tip').hidden=true; twoButtons(); say('Choose where your video is: gallery or folders.'); } } };
+}else if(android) twoButtons();
 $('play').onclick = () => { playing=!playing; button(); if(!playing) vid.pause(); };
 $('seek').oninput = e => { if(vid.duration) { vid.currentTime = e.target.value*vid.duration; jump=true; } };
 $('seek').onchange = e => e.target.blur();
